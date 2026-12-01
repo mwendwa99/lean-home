@@ -1,0 +1,26 @@
+name: Bug
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove IP addresses, Wi-Fi names and account names from logs and screenshots.
+  - type: input
+    id: tv
+    attributes:
+      label: TCL model and Android version
+      description: "Settings → System → About"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lean Home version
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, what you expected, and the steps
+    validations:
+      required: true

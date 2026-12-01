@@ -1,0 +1,20 @@
+name: TV report
+description: How Lean Home works on your TCL model
+body:
+  - type: markdown
+    attributes:
+      value: Please remove IP addresses, Wi-Fi names and account names from logs and screenshots.
+  - type: input
+    id: tv
+    attributes:
+      label: TCL model and Android version
+      description: "Settings → System → About"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What works and what doesn't
+      description: The switch, Original, remote buttons, picture, sound and inputs
+    validations:
+      required: true
