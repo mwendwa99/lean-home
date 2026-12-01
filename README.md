@@ -61,6 +61,8 @@ Step by step, including how to get `adb`, the automatic installer and troublesho
 - **Light**: on the test TV, the home screen used about 70 MB of memory at rest, and 2.3% of frames were late while
   scrolling for a minute.
 
+<p align="center"><img src="docs/settings.png" alt="Lean Home settings: pictures, and adding movie posters with a QR code" width="80%"></p>
+
 ## What it turns off
 
 While Lean Home is on, these are turned off if your TV has them (`pm disable-user`, never uninstalled):

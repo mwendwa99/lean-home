@@ -394,7 +394,7 @@ public class SettingsActivity extends Activity {
         hiddenList.removeAllViews();
         List<String> hidden = new ArrayList<>(prefs.hidden());
         Collections.sort(hidden);
-        if (hidden.isEmpty()) hiddenList.addView(text("None. Hold OK on an app's tile to hide it.", 16, DIM, false));
+        if (hidden.isEmpty()) hiddenList.addView(text("No hidden apps.", 16, DIM, false));
         PackageManager pm = getPackageManager();
         for (String pkg : hidden) {
             String label;
