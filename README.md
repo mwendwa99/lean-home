@@ -86,7 +86,7 @@ updates are on a protected list and never touched. Both lists are in
 ## Artwork
 
 The released app has no TMDB key inside, because a key is personal. To get movie artwork, get your own free key and
-build the app yourself: see [Movie artwork](INSTALL.md#movie-artwork-optional). Everything else works without one.
+type it in Lean Home's settings: see [Movie artwork](INSTALL.md#movie-artwork-optional). Everything else works without one.
 
 ## Build
 

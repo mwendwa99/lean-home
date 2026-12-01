@@ -32,8 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * The shelf's artwork: titles on each installed streaming app, with their backdrops (from TMDB, an open movie database)
  * saved in filesDir/shelf/ and listed in ShelfIndex.file(). Kids only (the default): popular kids' titles (Rating). All
  * ages (Settings): Netflix's Top 10 for the country this week (Top10), and what's popular on the other apps. Runs as a background job in the main
- * process (ModeJob "shelf"), at most every 6 hours; the home screen only reads the files. Uses the owner's own key
- * (config.properties); without one it does nothing and the home screen shows spotlight pictures. The key never goes
+ * process (ModeJob "shelf"), at most every 6 hours; the home screen only reads the files. Uses your own key
+ * (Settings, or config.properties); without one it does nothing and the home screen shows spotlight pictures. The key never goes
  * to the log.
  */
 final class ShelfJob {
@@ -46,6 +46,9 @@ final class ShelfJob {
     /** After a failed run (no network, a rejected key), the next try waits this long. */
     private static final long RETRY = 3600_000L;
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
+
+    /** The key and country of the run in progress (one run at a time). */
+    private static volatile ArtKey art = new ArtKey("", "US");
 
     static File dir(Context c) {
         return new File(c.getFilesDir(), "shelf");
@@ -81,9 +84,68 @@ final class ShelfJob {
         ModeJob.schedule(c, ModeJob.SHELF, null, 0);
     }
 
+    private static File artFile(Context c) {
+        return new File(c.getFilesDir(), "artwork.txt");
+    }
+
+    /** Present after the key or country was changed, until the next run. */
+    private static File asked(Context c) {
+        return new File(c.getFilesDir(), "artwork-asked");
+    }
+
+    /** The key and country in use. Any process, off the UI thread. */
+    static ArtKey art(Context c) {
+        File f = artFile(c);
+        String saved = null;
+        if (f.exists()) {
+            try (FileInputStream in = new FileInputStream(f)) {
+                saved = new String(read(in), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                AppLog.w("artwork settings unreadable: using the built-in ones");
+            }
+        }
+        return ArtKey.read(saved, Config.TMDB_KEY, Config.REGION);
+    }
+
+    /** The key typed in Settings, or "" (never the built-in one). */
+    static String savedKey(Context c) {
+        try (FileInputStream in = new FileInputStream(artFile(c))) {
+            return ArtKey.read(new String(read(in), StandardCharsets.UTF_8), "", "US").key;
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    /** Any process, off the UI thread: saves the key and country (null: back to the built-in ones) and fetches again. */
+    static void setArt(Context c, ArtKey a) throws IOException {
+        File f = artFile(c);
+        if (a == null) {
+            if (f.exists() && !f.delete()) throw new IOException("couldn't remove the key");
+        } else {
+            File tmp = new File(f.getPath() + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(a.format().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (!tmp.renameTo(f)) throw new IOException("couldn't save the key");
+        }
+        //noinspection ResultOfMethodCallIgnored
+        attempt(c).delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(dir(c), "top10.tsv").delete();   // it may be another country's
+        //noinspection ResultOfMethodCallIgnored
+        index(c).setLastModified(1);   // stale: the next run doesn't count it as recent
+        if (art(c).key.isEmpty()) return;
+        try (FileOutputStream out = new FileOutputStream(asked(c))) {
+            out.write('1');
+        }
+        ModeJob.schedule(c, ModeJob.SHELF, null, 0);
+    }
+
     /** Any process: asks for a refresh if the list is missing or older than 6 hours (and there's a key). */
     static void requestIfStale(Context c) {
-        if (Config.TMDB_KEY.trim().isEmpty() || RUNNING.get() || ModeJob.pending(c, ModeJob.SHELF)) return;
+        if (RUNNING.get() || ModeJob.pending(c, ModeJob.SHELF)) return;
+        if (art(c).key.isEmpty()) return;
         long now = System.currentTimeMillis();
         File f = index(c), tried = attempt(c);
         if (tried.exists() && now - tried.lastModified() < RETRY) return;
@@ -97,7 +159,7 @@ final class ShelfJob {
 
     /** Main process, background thread. */
     static void runNow(Context c) {
-        if (Config.TMDB_KEY.trim().isEmpty()) {
+        if (art(c).key.isEmpty()) {
             AppLog.w("no TMDB key: spotlight pictures only");
             return;
         }
@@ -105,7 +167,9 @@ final class ShelfJob {
         File f = new File(dir(c), ShelfIndex.file(kids));
         if (f.exists() && System.currentTimeMillis() - f.lastModified() < EVERY / 2) return;   // ran recently
         if (!RUNNING.compareAndSet(false, true)) return;   // one run at a time
+        boolean asked = asked(c).delete();   // the key or country was just changed in Settings: say how it went
         try {
+            art = art(c);
             //noinspection ResultOfMethodCallIgnored
             dir(c).mkdirs();
             try (FileOutputStream touch = new FileOutputStream(attempt(c))) {
@@ -134,8 +198,10 @@ final class ShelfJob {
             //noinspection ResultOfMethodCallIgnored
             attempt(c).delete();
             prune(dir, kept);
+            if (asked) HomeMode.noticeBetweenSwitches(c, "Artwork: " + kept.size() + " titles ready.");
             AppLog.w("shelf: " + kept.size() + " titles (" + (kids ? "kids only" : "all ages") + ")");
         } catch (Exception e) {
+            if (asked) HomeMode.noticeBetweenSwitches(c, "Artwork didn't arrive: " + hideKey(String.valueOf(e.getMessage())) + ".");
             AppLog.w("shelf refresh failed (keeping the old list): " + hideKey(String.valueOf(e.getMessage())));
         } finally {
             RUNNING.set(false);
@@ -215,7 +281,7 @@ final class ShelfJob {
 
     private static List<Fetched> fetch(Context c, boolean kids) throws Exception {
         PackageManager pm = c.getPackageManager();
-        Map<String, Integer> local = providers(Config.REGION), us = Config.REGION.equals("US") ? local : null;
+        Map<String, Integer> local = providers(art.region), us = art.region.equals("US") ? local : null;
         List<Fetched> out = new ArrayList<>();
         for (String[] s : Services.ALL) {
             String pkg = s[2];
@@ -223,7 +289,7 @@ final class ShelfJob {
             List<Fetched> got = new ArrayList<>();
             if (!kids && pkg.equals(NETFLIX)) got = top10(c, pkg, s[1]);
             Integer id = local.get(pkg);
-            if (got.isEmpty() && id != null) got = fetchedFor(pkg, id, Config.REGION, s[1], kids);
+            if (got.isEmpty() && id != null) got = fetchedFor(pkg, id, art.region, s[1], kids);
             if (got.isEmpty()) {
                 // Nothing listed for this service here: what's popular on it in the US.
                 if (us == null) us = providers("US");
@@ -248,7 +314,7 @@ final class ShelfJob {
         List<Top10.Entry> rows = new ArrayList<>();
         if (kept.exists()) {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(kept), StandardCharsets.UTF_8))) {
-                rows = Top10.read(in, Config.REGION);
+                rows = Top10.read(in, art.region);
             } catch (IOException e) {
                 rows = new ArrayList<>();
             }
@@ -256,16 +322,16 @@ final class ShelfJob {
         String week = rows.isEmpty() ? null : rows.get(0).week;
         if (Top10.due(week, kept.lastModified(), System.currentTimeMillis())) {
             try {
-                List<Top10.Entry> fresh = downloadTop10(Config.REGION);
+                List<Top10.Entry> fresh = downloadTop10(art.region);
                 if (!fresh.isEmpty()) {
                     rows = fresh;
                     File tmp = new File(kept.getPath() + ".part");
                     try (FileOutputStream out = new FileOutputStream(tmp)) {
-                        out.write(Top10.format(fresh, Config.REGION).getBytes(StandardCharsets.UTF_8));
+                        out.write(Top10.format(fresh, art.region).getBytes(StandardCharsets.UTF_8));
                     }
                     if (!tmp.renameTo(kept)) throw new IOException("couldn't save the Top 10");
                 } else {
-                    AppLog.w("top 10: nothing for " + Config.REGION);
+                    AppLog.w("top 10: nothing for " + art.region);
                 }
             } catch (IOException e) {
                 AppLog.w("top 10 download failed (keeping the old one): " + e.getMessage());
@@ -337,7 +403,7 @@ final class ShelfJob {
     }
 
     private static JSONObject get(String path) throws Exception {
-        String key = Config.TMDB_KEY.trim();
+        String key = art.key;
         boolean bearer = key.startsWith("eyJ");   // read access token (v4) or API key (v3)
         String url = API + path + (bearer ? "" : (path.contains("?") ? "&" : "?") + "api_key=" + URLEncoder.encode(key, "UTF-8"));
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -406,7 +472,7 @@ final class ShelfJob {
 
     /** Error messages can carry a URL: the key never reaches the log. */
     private static String hideKey(String message) {
-        String key = Config.TMDB_KEY.trim();
+        String key = art.key;
         return key.isEmpty() ? message : message.replace(key, "…");
     }
 

@@ -66,13 +66,12 @@ replace each other: choose **Original**, uninstall, then install.
 The released app has no TMDB key. With your own, streaming apps show popular titles:
 
 1. Make a free account at [themoviedb.org](https://www.themoviedb.org) → *Settings → API* → copy the short *API Key*.
-2. Install a JDK 17+ and the Android SDK ([Android Studio](https://developer.android.com/studio) brings both) and clone
-   this project as above.
-3. Run `./build.sh` once, then open `config.properties`: paste the key after `tmdb_key=`, and set `region=` to your
-   country's two letters (for example `GB`).
-4. Run `./build.sh`, then `./install.sh`.
+2. On the TV, open the **Lean Home** tile → *Movie artwork*. Type the key and your country's two letters, then **Save**.
+   The keyboard in the Google TV phone app can paste it.
+3. *Messages* on the same screen says when the pictures are ready, or what went wrong.
 
-Your key is inside the `LeanHome.apk` you built, so don't share that file. Keep `leanhome.keystore` too: updates need it.
+The key stays on the TV and only goes to TMDB. Building the app yourself? You can put the key in `config.properties`
+instead. Then it's inside your `LeanHome.apk`, so don't share that file.
 
 ## Screensaver timing (optional)
 

@@ -19,4 +19,4 @@ still has to be accepted on the TV's screen first, so:
 ## Keys
 
 No key belongs in this repository. `config.properties` (TMDB key) and `leanhome.keystore` (signing key) are ignored by
-git, and releases are built without a TMDB key (`release.sh` checks). An app you build has your key inside: don't share it.
+git, and releases are built without a TMDB key (`release.sh` checks). An app you build with a key in `config.properties` has it inside: don't share it.

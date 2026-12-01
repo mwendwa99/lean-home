@@ -41,9 +41,9 @@ REGION="$(prop region US)"
 [[ "$REGION" =~ ^[A-Z]{2}$ ]] || { echo "config.properties: region must be two capital letters (got \"$REGION\")"; exit 1; }
 
 # --- Build
-rm -rf out && mkdir -p out/gen/io/github/mwendwa99/leanhome out/classes out/assets
+rm -rf out && mkdir -p out/gen/io/github/mwendwa99/leanhome out/classes out/apk/assets
 # The licenses travel with the app.
-cp LICENSE THIRD_PARTY_NOTICES.md out/assets/
+cp -R app/assets/. LICENSE THIRD_PARTY_NOTICES.md out/apk/assets/
 cat > out/gen/io/github/mwendwa99/leanhome/Config.java <<EOF
 package io.github.mwendwa99.leanhome;
 
@@ -56,9 +56,8 @@ final class Config {
 }
 EOF
 "$BT/aapt2" compile --dir app/res -o out/res.zip
-# Fonts uncompressed: Android reads them straight from the APK.
 "$BT/aapt2" link -o out/base.apk -I "$AJ" --manifest app/AndroidManifest.xml --java out/gen out/res.zip \
-  --min-sdk-version 30 --target-sdk-version 33 -A app/assets -A out/assets -0 ttf
+  --min-sdk-version 30 --target-sdk-version 33
 # Git Bash doesn't convert a path list reliably: build it in Windows form there.
 BOOTCP="$AJ:$BT/core-lambda-stubs.jar"
 command -v cygpath >/dev/null 2>&1 && BOOTCP="$(cygpath -w "$AJ");$(cygpath -w "$BT/core-lambda-stubs.jar")"
@@ -66,7 +65,8 @@ command -v cygpath >/dev/null 2>&1 && BOOTCP="$(cygpath -w "$AJ");$(cygpath -w "
   -classpath "$AJ" -d out/classes $(find app/src out/gen -name '*.java')
 "$D8" --release --min-api 30 --lib "$AJ" --output out $(find out/classes -name '*.class')
 # No zip on Windows: the JDK's jar tool adds the dex (M = no jar manifest).
-(cd out && "$JAVA_HOME/bin/jar" uMf base.apk classes.dex)
+# Assets go in here too, uncompressed (0): on Windows aapt2 writes "fonts\Inter..." and Android can't find the file.
+(cd out && "$JAVA_HOME/bin/jar" uMf base.apk classes.dex && "$JAVA_HOME/bin/jar" uM0f base.apk -C apk assets)
 "$BT/zipalign" -f -p 4 out/base.apk out/aligned.apk
 
 # --- Sign with your own key (created once; updates need the same key, so keep leanhome.keystore)
