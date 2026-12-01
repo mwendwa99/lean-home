@@ -149,6 +149,7 @@ final class HomeView extends View {
     /** Top of the status bitmaps (px at 1080 high), and the room left around the text for its soft shadow. */
     private static final float STATUS_TOP = 42, STATUS_PAD = 12;
     private Weather.Now weather;
+    private String tip = "";
     private boolean online = true;
     private Bitmap statusLeft, statusRight;
     private final Paint statusPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -373,9 +374,10 @@ final class HomeView extends View {
         rebuildStatus();
     }
 
-    /** The latest weather reading (null: none yet); shown while it's recent (Weather.showable). */
-    void setWeather(Weather.Now w) {
+    /** The latest weather reading (null: none yet); shown while it's recent (Weather.showable); and a tip, or "". */
+    void setStatus(Weather.Now w, String newTip) {
         weather = w;
+        tip = newTip;
         rebuildStatus();
         invalidate();
     }
@@ -400,6 +402,7 @@ final class HomeView extends View {
         String temp = showWeather ? Weather.degrees(weather) : "";
 
         float lw = statusDim.measureText(date) + (showWeather ? gap + size + 8 * s + statusDim.measureText(temp) : 0);
+        if (!tip.isEmpty()) lw += 2 * gap + statusDim.measureText(tip);
         Bitmap left = Bitmap.createBitmap((int) Math.ceil(lw + 2 * pad), Math.round(h), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(left);
         float x = pad;
@@ -410,7 +413,9 @@ final class HomeView extends View {
             weatherIcon.draw(c, weather.kind, x + size / 2, mid, size / 2);
             x += size + 8 * s;
             c.drawText(temp, x, base, statusDim);
+            x += statusDim.measureText(temp);
         }
+        if (!tip.isEmpty()) c.drawText(tip, x + 2 * gap, base, statusDim);
 
         float rw = clockPaint.measureText(clock) + (online ? 0 : size + 14 * s);
         Bitmap right = Bitmap.createBitmap((int) Math.ceil(rw + 2 * pad), Math.round(h), Bitmap.Config.ARGB_8888);

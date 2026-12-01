@@ -494,6 +494,13 @@ final class HomeMode {
         save(c, s);
     }
 
+    /** For the other jobs: waits for a switch in progress, so saving a message never undoes what the switch saved. */
+    static void noticeBetweenSwitches(Context c, String text) {
+        synchronized (RUN) {
+            notice(c, text);
+        }
+    }
+
     // MARK: - Helpers
 
     static List<String> stringList(JSONObject s, String key) {

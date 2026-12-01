@@ -1,16 +1,17 @@
 # Privacy
 
 Lean Home has no account, no analytics, no ads and no server of its own. The home screen never goes online. Background
-jobs in the app contact these services:
+jobs in the app contact these services. Turn the weather off in Lean Home's settings and the first two are never
+contacted; its saved location is deleted too.
 
 | Service | What for | What it gets | When |
 | --- | --- | --- | --- |
-| ipapi.co | your approximate city, for the weather | your public IP address | about once a day |
-| Open-Meteo | the weather | that approximate location and your IP address | at most every 30 minutes |
-| TMDB (api.themoviedb.org, image.tmdb.org) | artwork | your TMDB key, country setting, titles and your IP address | about every 6 hours, only if you built in a key |
+| ipapi.co (weather on) | your approximate city, for the weather | your public IP address | about once a day |
+| Open-Meteo (weather on) | the weather | that approximate location and your IP address | at most every 30 minutes |
+| TMDB (api.themoviedb.org, image.tmdb.org) | artwork | your TMDB key, country setting, titles and your IP address | about every 6 hours, only with a key |
 | Netflix (netflix.com/tudum) | the weekly Top 10 | your IP address | when a new week is due, only with a key and *All ages* |
 
-The location, weather, artwork, app order and recent apps stay on the TV, in the app's private storage, and go with it
+The TMDB key you type, the location, weather, artwork, app order and recent apps stay on the TV, in the app's private storage, and go with it
 when you uninstall.
 
 Permissions, and why:

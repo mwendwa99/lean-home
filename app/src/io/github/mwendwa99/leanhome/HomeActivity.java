@@ -25,8 +25,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.widget.TextView;
 
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -67,6 +65,8 @@ public class HomeActivity extends Activity implements HomeView.Host {
     /** Grid rows drawn before the rest of the pictures are ready (the first screen). */
     private static final int FIRST_ROWS = 3;
 
+    /** Beside the weather until there's a TMDB key, or tips are hidden in Settings. */
+    private static final String TIP = "Add movie posters: open the Lean Home tile";
     /** The weather reading is read again (and refreshed when old) every 10 minutes while the home screen shows. */
     private static final long WEATHER_EVERY = 10 * 60_000L;
     /** An app was opened from here: coming back zooms out of its tile. */
@@ -234,17 +234,13 @@ public class HomeActivity extends Activity implements HomeView.Host {
     private void loadWeather() {
         work(() -> {
             WeatherJob.requestIfStale(this);
-            Weather.Now w;
-            try {
-                w = Weather.parse(WeatherJob.read(new FileInputStream(WeatherJob.file(this))));
-            } catch (IOException e) {
-                w = null;   // no reading yet
-            }
-            final Weather.Now now = w;
+            final Weather.Now now = WeatherJob.now(this);
+            final boolean wanted = WeatherJob.options(this).weather;
+            final String tip = !prefs.tipsHidden() && ShelfJob.art(this).key.isEmpty() ? TIP : "";
             main.post(() -> {
-                if (view != null) view.setWeather(now);
+                if (view != null) view.setStatus(now, tip);
                 // No recent reading yet (the job is fetching one): look again soon rather than in 10 minutes.
-                if (resumed && !Weather.showable(now, System.currentTimeMillis())) {
+                if (wanted && resumed && !Weather.showable(now, System.currentTimeMillis())) {
                     main.removeCallbacks(weatherCheck);
                     main.postDelayed(weatherCheck, 30_000);
                 }
