@@ -140,9 +140,9 @@ final class SlideshowView extends View {
             Weather.Now w = null;
             try {
                 WeatherJob.requestIfStale(app);
-                w = Weather.parse(WeatherJob.read(new FileInputStream(WeatherJob.file(app))));
-            } catch (Throwable t) {
-                // no reading yet: the date alone
+                w = WeatherJob.now(app);
+            } catch (Throwable e) {
+                AppLog.w("slideshow weather failed: " + e);
             }
             final Weather.Now now = w;
             main.post(() -> {

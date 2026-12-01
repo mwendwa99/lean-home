@@ -1,4 +1,4 @@
-<p align="center"><img src="app/res/drawable-nodpi/banner.png" alt="Lean Home" width="320"></p>
+<p align="center"><img src="docs/banner.png" alt="Lean Home: a fast, quiet home screen for TCL Google TVs" width="100%"></p>
 
 # Lean Home
 
@@ -56,6 +56,8 @@ Step by step, including how to get `adb`, the automatic installer and troublesho
 - **Screensaver**: a slideshow of the artwork with the clock, date and weather. It dims from 22:00 to 06:00.
 - **Kids only**: the default. Artwork only from titles rated for children, checked one by one. *All ages* adds
   Netflix's weekly Top 10 for your country.
+- **Make it yours**: the Lean Home tile has a short setup list: kids only or all ages, movie posters, your apps, and the
+  weather (on or off, °C or °F).
 - **Light**: on the test TV, the home screen used about 70 MB of memory at rest, and 2.3% of frames were late while
   scrolling for a minute.
 

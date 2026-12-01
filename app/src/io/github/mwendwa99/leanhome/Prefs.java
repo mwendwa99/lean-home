@@ -51,6 +51,37 @@ final class Prefs {
         sp.edit().putString("order", String.join(",", order)).apply();
     }
 
+    /** Tips on the home screen: shown until hidden in Settings. */
+    boolean tipsHidden() {
+        return sp.getBoolean("tipsHidden", false);
+    }
+
+    void setTipsHidden(boolean hide) {
+        sp.edit().putBoolean("tipsHidden", hide).apply();
+    }
+
+    /** Kids only or All ages was chosen, rather than left at the default. */
+    boolean picturesChosen() {
+        return sp.getBoolean("picturesChosen", false);
+    }
+
+    void setPicturesChosen() {
+        sp.edit().putBoolean("picturesChosen", true).apply();
+    }
+
+    boolean weatherChosen() {
+        return sp.getBoolean("weatherChosen", false);
+    }
+
+    void setWeatherChosen() {
+        sp.edit().putBoolean("weatherChosen", true).apply();
+    }
+
+    /** The person moved, hid or added an app. */
+    boolean arranged() {
+        return !userOrder().isEmpty() || !hidden().isEmpty() || !added().isEmpty();
+    }
+
     Map<String, Long> launched() {
         Map<String, Long> out = new HashMap<>();
         for (Map.Entry<String, ?> e : sp.getAll().entrySet()) {

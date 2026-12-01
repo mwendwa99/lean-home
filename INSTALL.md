@@ -52,6 +52,7 @@ To check the download, compare `sha256sum LeanHome.apk` with `SHA256SUMS` on the
 1. Open **Lean Home** from the TV's apps and choose **Lean Home**.
 2. The TV asks **Allow USB debugging?** once more, this time for Lean Home itself. Choose **Always allow**.
 3. Wait while it switches.
+4. Under *Make it yours*, pick what you like: pictures, movie posters, apps and weather. All of it is optional.
 
 ## Update
 
@@ -65,8 +66,9 @@ replace each other: choose **Original**, uninstall, then install.
 
 The released app has no TMDB key. With your own, streaming apps show popular titles:
 
-1. Make a free account at [themoviedb.org](https://www.themoviedb.org) → *Settings → API* → copy the short *API Key*.
-2. On the TV, open the **Lean Home** tile → *Movie artwork*. Type the key and your country's two letters, then **Save**.
+1. Make a free account at [themoviedb.org](https://www.themoviedb.org) → *Settings → API* → copy the short *API Key*. The QR
+   code in Lean Home's settings opens that page on your phone.
+2. On the TV, open the **Lean Home** tile → *Movie posters*. Type the key and your country's two letters, then **Save**.
    The keyboard in the Google TV phone app can paste it.
 3. *Messages* on the same screen says when the pictures are ready, or what went wrong.
 
@@ -89,7 +91,7 @@ To start it after 3 minutes: `adb shell settings put system screen_off_timeout 1
   you're using, or the TV drops off the network.
 - **No posters**: the first download can fail while the Wi-Fi settles. It tries again within an hour, or right after a
   restart. Posters need a [TMDB key](#movie-artwork-optional).
-- **Weather missing**: it appears within a minute online, and hides after 3 hours offline.
+- **Weather missing**: check it's on in Lean Home's settings. It appears within a minute online, and hides after 3 hours offline.
 - **Wrong time**: *Settings → System → Date & time*, turn off *Automatic time zone* and choose yours.
 - **INSTALL_FAILED_UPDATE_INCOMPATIBLE**: see [Update](#update).
 

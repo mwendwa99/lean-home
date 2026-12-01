@@ -1,6 +1,8 @@
 package io.github.mwendwa99.leanhome;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -16,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -35,6 +38,12 @@ public class SettingsActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private Prefs prefs;
+    private LinearLayout col;
+    private final Button[] steps = new Button[5];
+    private Button tipsButton, weatherOn, weatherOff, celsius, fahrenheit;
+    private TextView setupNote;
+    private Options options = new Options(true, false);
+    private boolean hasKey, weatherChosen;
     private Button leanButton, originalButton, kidsButton, allButton, saveArt, clearArt;
     private EditText keyField, regionField;
     private TextView status, picturesNote, artNote;
@@ -60,88 +69,210 @@ public class SettingsActivity extends Activity {
         prefs = new Prefs(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
-        LinearLayout col = new LinearLayout(this);
+        col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(48);
         col.setPadding(pad, dp(36), pad, dp(36));
         scroll.addView(col);
 
         col.addView(text("Lean Home", 34, TEXT, true));
-        col.addView(text("Home screen", 18, DIM, true), spaced(dp(24)));
-        LinearLayout row = new LinearLayout(this);
-        leanButton = button("Lean Home", v -> HomeMode.request(this, HomeMode.LEAN));
+        heading("Home screen");
+        note("Lean Home replaces the TV's home screen. Original brings everything back, any time.");
+        leanButton = button("Lean Home", v -> confirmLean());
         originalButton = button("Original", v -> HomeMode.request(this, HomeMode.ORIGINAL));
-        row.addView(leanButton);
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.leftMargin = dp(16);
-        row.addView(originalButton, gap);
-        col.addView(row, spaced(dp(8)));
+        row(leanButton, originalButton);
         status = text("", 16, TEXT, false);
         col.addView(status, spaced(dp(12)));
-        col.addView(text("The first time, the TV asks to allow debugging: choose Always allow.", 14, DIM, false), spaced(dp(4)));
+        note("The first time, the TV asks to allow debugging: choose Always allow.");
 
-        col.addView(text("Pictures on the home screen and screensaver", 18, DIM, true), spaced(dp(28)));
-        LinearLayout pictures = new LinearLayout(this);
+        heading("Make it yours");
+        setupNote = note("");
+        for (int i = 0; i < steps.length; i++) {
+            final int step = i;
+            steps[i] = button("", v -> goTo(step));
+            steps[i].setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+            col.addView(steps[i], new LinearLayout.LayoutParams(dp(560), ViewGroup.LayoutParams.WRAP_CONTENT));
+            ((LinearLayout.LayoutParams) steps[i].getLayoutParams()).topMargin = dp(8);
+        }
+        tipsButton = button("", v -> {
+            prefs.setTipsHidden(!prefs.tipsHidden());
+            showSetup();
+        });
+        row(tipsButton);
+
+        heading("Pictures on the home screen and screensaver");
         kidsButton = button("Kids only", v -> setKidsOnly(true));
         allButton = button("All ages", v -> setKidsOnly(false));
-        pictures.addView(kidsButton);
-        LinearLayout.LayoutParams gap2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap2.leftMargin = dp(16);
-        pictures.addView(allButton, gap2);
-        col.addView(pictures, spaced(dp(8)));
-        picturesNote = text("", 14, DIM, false);
-        col.addView(picturesNote, spaced(dp(8)));
+        row(kidsButton, allButton);
+        picturesNote = note("");
 
-        col.addView(text("Movie artwork", 18, DIM, true), spaced(dp(28)));
-        col.addView(text("Your own free TMDB key (themoviedb.org, Settings, API) and your country's two letters.", 14, DIM,
-                false), spaced(dp(4)));
-        LinearLayout art = new LinearLayout(this);
-        keyField = field("TMDB key", dp(460));
-        regionField = field("US", dp(100));
+        heading("Movie posters (optional)");
+        LinearLayout how = new LinearLayout(this);
+        how.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        ImageView qr = new ImageView(this);
+        qr.setImageResource(R.drawable.qr_tmdb);
+        qr.setContentDescription("QR code for themoviedb.org/settings/api");
+        how.addView(qr, new LinearLayout.LayoutParams(dp(120), dp(120)));
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        beside.leftMargin = dp(24);
+        how.addView(text("1. Scan this with your phone, or open themoviedb.org/settings/api. Sign up (it's free).\n"
+                + "2. Copy the API Key: 32 letters and numbers.\n"
+                + "3. Press OK on the box below and type it. The keyboard in the Google TV phone app can paste.\n"
+                + "4. Add your country's two letters (US, GB, KE) and choose Save.", 16, TEXT, false), beside);
+        col.addView(how, spaced(dp(8)));
+        keyField = field("TMDB key");
+        regionField = field("US");
+        regionField.setContentDescription("Country, two letters");
         saveArt = button("Save", v -> saveArt());
         clearArt = button("Remove", v -> setArt(null, "Removed."));
-        View[] parts = {keyField, regionField, saveArt, clearArt};
-        for (int i = 0; i < parts.length; i++) {
-            int width = parts[i] == keyField ? dp(460) : parts[i] == regionField ? dp(100)
-                    : ViewGroup.LayoutParams.WRAP_CONTENT;
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) p.leftMargin = dp(16);
-            art.addView(parts[i], p);
-        }
-        col.addView(art, spaced(dp(8)));
-        artNote = text("", 14, DIM, false);
-        col.addView(artNote, spaced(dp(8)));
+        LinearLayout art = row(keyField, regionField, saveArt, clearArt);
+        keyField.getLayoutParams().width = dp(400);
+        regionField.getLayoutParams().width = dp(90);
+        saveArt.setMinWidth(dp(110));
+        clearArt.setMinWidth(dp(110));
+        art.requestLayout();
+        artNote = note("");
+        note("The key stays on this TV and is only sent to TMDB.");
 
-        col.addView(text("Messages", 18, DIM, true), spaced(dp(28)));
-        messages = new LinearLayout(this);
-        messages.setOrientation(LinearLayout.VERTICAL);
-        col.addView(messages);
+        heading("Weather");
+        weatherOn = button("On", v -> setWeather(new Options(true, options.fahrenheit)));
+        weatherOff = button("Off", v -> setWeather(new Options(false, options.fahrenheit)));
+        celsius = button("°C", v -> setWeather(new Options(options.weather, false)));
+        fahrenheit = button("°F", v -> setWeather(new Options(options.weather, true)));
+        for (Button b : new Button[] {weatherOn, weatherOff, celsius, fahrenheit}) b.setMinWidth(dp(110));
+        row(weatherOn, weatherOff, celsius, fahrenheit);
+        note("Uses your approximate city, from the network's public address. Off: nothing is looked up.");
 
-        col.addView(text("Hidden apps", 18, DIM, true), spaced(dp(28)));
+        heading("Your apps");
+        note("On the home screen, hold OK on an app below the first row to move it. Hold OK again for Hide, Uninstall and "
+                + "App info. The Add apps tile brings more apps in.");
         hiddenList = new LinearLayout(this);
         hiddenList.setOrientation(LinearLayout.VERTICAL);
         col.addView(hiddenList);
 
-        col.addView(text("Credits", 18, DIM, true), spaced(dp(28)));
-        for (String line : CREDITS) col.addView(text(line, 14, DIM, false), spaced(dp(6)));
+        heading("Messages");
+        messages = new LinearLayout(this);
+        messages.setOrientation(LinearLayout.VERTICAL);
+        col.addView(messages);
+
+        heading("About");
+        try {
+            note("Lean Home " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName
+                    + ". Help and updates: github.com/mwendwa99/lean-home");
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // it's this app
+        }
+        for (String line : CREDITS) note(line);
 
         setContentView(scroll);
         leanButton.requestFocus();
     }
 
+    /** Says what will change before anything does. Already on: the switch just checks itself again. */
+    private void confirmLean() {
+        if (HomeMode.LEAN.equals(HomeMode.state(this).optString("mode"))) {
+            HomeMode.request(this, HomeMode.LEAN);
+            return;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Turn on Lean Home?")
+                .setMessage("It replaces the home screen and turns off some TCL and Google apps, including screen mirroring, "
+                        + "the USB media player, the photo gallery, TCL Channel and YouTube Music.\n\n"
+                        + "Nothing is uninstalled. Original brings it all back. Choose Original before you uninstall Lean Home.")
+                .setPositiveButton("Turn on", (d, w) -> HomeMode.request(this, HomeMode.LEAN))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void goTo(int step) {
+        View[] targets = {leanButton, kidsButton, keyField, null, weatherOn};
+        if (targets[step] != null) targets[step].requestFocus();
+        else startActivity(new Intent(this, AddAppsActivity.class));
+    }
+
+    private void showSetup() {
+        boolean lean = HomeMode.LEAN.equals(HomeMode.state(this).optString("mode"));
+        boolean[] done = {lean, prefs.picturesChosen(), hasKey, prefs.arranged(), weatherChosen};
+        String[] names = {"Turn on Lean Home", "Choose kids only or all ages", "Add movie posters", "Choose your apps",
+                "Set up the weather"};
+        int n = 0;
+        for (int i = 0; i < steps.length; i++) {
+            if (done[i]) n++;
+            steps[i].setText((done[i] ? "✓  " : (i + 1) + ".  ") + names[i]);
+        }
+        setupNote.setText(n == steps.length ? "All set." : n + " of " + steps.length
+                + " done. Only the first is needed; choose one to go to it.");
+        tipsButton.setText(prefs.tipsHidden() ? "Show tips on the home screen" : "Hide tips on the home screen");
+    }
+
+    /** Off the UI thread, as both processes read it. */
+    private void setWeather(Options o) {
+        new Thread(() -> {
+            boolean ok = true;
+            try {
+                WeatherJob.setOptions(this, o);
+            } catch (Exception e) {
+                ok = false;
+                AppLog.w("weather setting failed: " + e);
+            }
+            Options now = WeatherJob.options(this);
+            boolean chosen = ok;
+            main.post(() -> {
+                if (chosen) {
+                    prefs.setWeatherChosen();
+                    weatherChosen = true;
+                }
+                showWeather(now);
+                showSetup();
+            });
+        }, "lean-home-weather-setting").start();
+    }
+
+    private void showWeather(Options o) {
+        options = o;
+        weatherOn.setText(o.weather ? "✓ On" : "On");
+        weatherOff.setText(o.weather ? "Off" : "✓ Off");
+        celsius.setText(o.fahrenheit ? "°C" : "✓ °C");
+        fahrenheit.setText(o.fahrenheit ? "✓ °F" : "°F");
+    }
+
+    private void heading(String s) {
+        col.addView(text(s, 18, DIM, true), spaced(dp(28)));
+    }
+
+    private TextView note(String s) {
+        TextView t = text(s, 14, DIM, false);
+        col.addView(t, spaced(dp(6)));
+        return t;
+    }
+
+    private LinearLayout row(View... parts) {
+        LinearLayout r = new LinearLayout(this);
+        for (int i = 0; i < parts.length; i++) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) p.leftMargin = dp(16);
+            r.addView(parts[i], p);
+        }
+        col.addView(r, spaced(dp(8)));
+        return r;
+    }
+
     @Override protected void onResume() {
         super.onResume();
         lastState = "";
+        weatherChosen = prefs.weatherChosen();
         main.post(poll);
         showHidden();
+        showSetup();
         new Thread(() -> {
             boolean kids = ShelfJob.kidsOnly(this);
             ArtKey art = ShelfJob.art(this);
+            Options weather = WeatherJob.options(this);
             main.post(() -> {
                 showPictures(kids, false);
                 showArt(art, "");
+                showWeather(weather);
             });
         }, "lean-home-pictures").start();
     }
@@ -162,7 +293,9 @@ public class SettingsActivity extends Activity {
             main.post(() -> {
                 kidsButton.setEnabled(true);
                 allButton.setEnabled(true);
+                if (changed) prefs.setPicturesChosen();
                 showPictures(now, changed);
+                showSetup();
             });
         }, "lean-home-pictures").start();
     }
@@ -211,6 +344,8 @@ public class SettingsActivity extends Activity {
         String what = art.key.isEmpty() ? "No key: each app shows a picture in its own colours."
                 : note.isEmpty() ? "" : "Pictures arrive within a few minutes; Messages says how it went.";
         artNote.setText((note + " " + what).trim());
+        hasKey = !art.key.isEmpty();
+        showSetup();
     }
 
     private void showPictures(boolean kids, boolean justChanged) {
@@ -231,6 +366,7 @@ public class SettingsActivity extends Activity {
         String key = s.toString();
         if (key.equals(lastState)) return;
         lastState = key;
+        showSetup();
         boolean lean = HomeMode.LEAN.equals(s.optString("mode"));
         leanButton.setText(lean ? "✓ Lean Home" : "Lean Home");
         originalButton.setText(lean ? "Original" : "✓ Original");
@@ -312,7 +448,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** A one-line text box: OK opens the keyboard (the Google TV phone app can paste into it). */
-    private EditText field(String hint, int minWidth) {
+    private EditText field(String hint) {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setSingleLine(true);
@@ -321,7 +457,6 @@ public class SettingsActivity extends Activity {
         e.setTypeface(Fonts.regular(this));
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         e.setPadding(dp(20), dp(12), dp(20), dp(12));
-        e.setMinWidth(minWidth);
         StateListDrawable bg = new StateListDrawable();
         bg.addState(new int[] {android.R.attr.state_focused}, round(Color.WHITE));
         bg.addState(new int[] {}, round(CARD));

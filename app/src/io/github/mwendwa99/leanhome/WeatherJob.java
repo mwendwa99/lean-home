@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -40,9 +41,47 @@ final class WeatherJob {
         return new File(c.getFilesDir(), "weather-attempt");
     }
 
+    private static File optionsFile(Context c) {
+        return new File(c.getFilesDir(), "options.txt");
+    }
+
+    /** The weather preferences. Any process, off the UI thread. */
+    static Options options(Context c) {
+        String saved = null;
+        try {
+            saved = read(new FileInputStream(optionsFile(c)));
+        } catch (IOException ignored) {
+            // nothing chosen yet
+        }
+        return Options.read(saved, Locale.getDefault().getCountry());
+    }
+
+    /** Any process, off the UI thread. Turning the weather off also forgets the reading and the place. */
+    static void setOptions(Context c, Options o) throws IOException {
+        write(optionsFile(c), o.format());
+        if (!o.weather) {
+            for (File f : new File[] {file(c), place(c)}) {
+                if (f.exists() && !f.delete()) throw new IOException("couldn't delete " + f.getName());
+            }
+        } else {
+            //noinspection ResultOfMethodCallIgnored
+            attempt(c).delete();
+            requestIfStale(c);
+        }
+    }
+
+    /** The reading in the chosen unit, or null: none yet, or the weather is off. Any process, off the UI thread. */
+    static Weather.Now now(Context c) {
+        try {
+            return options(c).shown(Weather.parse(read(new FileInputStream(file(c)))));
+        } catch (IOException e) {
+            return null;   // no reading yet
+        }
+    }
+
     /** Any process, off the UI thread: asks for a refresh if the reading is missing or older than 30 minutes. */
     static void requestIfStale(Context c) {
-        if (RUNNING.get() || ModeJob.pending(c, ModeJob.WEATHER)) return;
+        if (RUNNING.get() || ModeJob.pending(c, ModeJob.WEATHER) || !options(c).weather) return;
         long now = System.currentTimeMillis();
         File tried = attempt(c), f = file(c);
         if (tried.exists() && now - tried.lastModified() < RETRY) return;
@@ -51,6 +90,7 @@ final class WeatherJob {
 
     /** Main process, background thread. */
     static void runNow(Context c) {
+        if (!options(c).weather) return;
         File f = file(c);
         if (f.exists() && System.currentTimeMillis() - f.lastModified() < Weather.EVERY / 2) return;   // ran recently
         if (!RUNNING.compareAndSet(false, true)) return;
@@ -61,6 +101,11 @@ final class WeatherJob {
                     + "&current=temperature_2m,weather_code,is_day").getJSONObject("current");
             int temp = (int) Math.round(current.getDouble("temperature_2m"));
             int kind = Weather.kind(current.getInt("weather_code"), current.optInt("is_day", 1) == 1);
+            if (!options(c).weather) {   // turned off meanwhile: keep nothing
+                //noinspection ResultOfMethodCallIgnored
+                place(c).delete();
+                return;
+            }
             write(f, Weather.format(new Weather.Now(temp, kind, System.currentTimeMillis())));
             AppLog.w("weather: " + temp + "° (" + kind + ")");
         } catch (Exception e) {
